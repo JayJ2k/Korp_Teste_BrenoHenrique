@@ -259,3 +259,51 @@ func (r *InvoiceRepository) Close(
 
 	return &invoice, nil
 }
+func (r *InvoiceRepository) List(
+	ctx context.Context,
+) ([]domain.InvoiceSummary, error) {
+	rows, err := r.db.Query(
+		ctx,
+		`
+		SELECT
+			id::text,
+			number,
+			status,
+			created_at,
+			updated_at,
+			closed_at
+		FROM invoices
+		ORDER BY number DESC
+		`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list invoices: %w", err)
+	}
+
+	defer rows.Close()
+
+	invoices := make([]domain.InvoiceSummary, 0)
+
+	for rows.Next() {
+		var invoice domain.InvoiceSummary
+
+		if err := rows.Scan(
+			&invoice.ID,
+			&invoice.Number,
+			&invoice.Status,
+			&invoice.CreatedAt,
+			&invoice.UpdatedAt,
+			&invoice.ClosedAt,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan invoice: %w", err)
+		}
+
+		invoices = append(invoices, invoice)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed while reading invoices: %w", err)
+	}
+
+	return invoices, nil
+}

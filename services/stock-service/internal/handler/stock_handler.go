@@ -90,6 +90,7 @@ func (h *StockHandler) Commit(c *gin.Context) {
 
 			slog.Error(
 				"failed to commit stock",
+				"request_id", c.GetString("request_id"),
 				"error", err,
 				"operation_id", request.OperationID,
 			)
@@ -104,6 +105,7 @@ func (h *StockHandler) Commit(c *gin.Context) {
 
 	slog.Info(
 		"stock operation completed",
+		"request_id", c.GetString("request_id"),
 		"operation_id", result.OperationID,
 		"already_processed", result.AlreadyProcessed,
 	)

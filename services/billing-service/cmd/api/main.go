@@ -10,6 +10,7 @@ import (
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/billing-service/internal/client"
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/billing-service/internal/database"
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/billing-service/internal/handler"
+	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/billing-service/internal/middleware"
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/billing-service/internal/repository"
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/billing-service/internal/service"
 	"github.com/gin-gonic/gin"
@@ -62,12 +63,14 @@ func main() {
 
 	router := gin.New()
 
+	router.Use(middleware.RequestID())
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
 
 	api := router.Group("/api")
 	{
 		api.POST("/invoices", invoiceHandler.Create)
+		api.GET("/invoices", invoiceHandler.List)
 		api.GET("/invoices/:id", invoiceHandler.GetByID)
 		api.POST("/invoices/:id/issue", invoiceHandler.Issue)
 	}

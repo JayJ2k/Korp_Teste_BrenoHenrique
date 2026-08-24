@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/stock-service/internal/middleware"
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/stock-service/internal/database"
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/stock-service/internal/handler"
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/stock-service/internal/repository"
@@ -53,6 +54,7 @@ func main() {
 
 	router := gin.New()
 
+	router.Use(middleware.RequestID())
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
 

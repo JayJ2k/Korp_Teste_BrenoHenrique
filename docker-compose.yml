@@ -21,5 +21,119 @@ services:
       timeout: 5s
       retries: 5
 
+
+  stock-migrate:
+    image: postgres:16-alpine
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+
+    volumes:
+      - ./services/stock-service/migrations:/migrations:ro
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        for f in /migrations/*.sql; do
+          echo "Applying $$f"
+          psql -v ON_ERROR_STOP=1 -h postgres -U "$$POSTGRES_USER" -d stock_db -f "$$f"
+        done
+
+
+  billing-migrate:
+    image: postgres:16-alpine
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+
+    volumes:
+      - ./services/billing-service/migrations:/migrations:ro
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        for f in /migrations/*.sql; do
+          echo "Applying $$f"
+          psql -v ON_ERROR_STOP=1 -h postgres -U "$$POSTGRES_USER" -d billing_db -f "$$f"
+        done
+
+
+  stock-service:
+    build:
+      context: ./services/stock-service
+      dockerfile: Dockerfile
+
+    container_name: korp-stock-service
+    restart: unless-stopped
+
+    environment:
+      STOCK_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/stock_db?sslmode=disable
+      GIN_MODE: release
+
+    ports:
+      - "8081:8081"
+
+    depends_on:
+      stock-migrate:
+        condition: service_completed_successfully
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:8081/health > /dev/null 2>&1 || exit 1"
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+
+  billing-service:
+    build:
+      context: ./services/billing-service
+      dockerfile: Dockerfile
+
+    container_name: korp-billing-service
+    restart: unless-stopped
+
+    environment:
+      BILLING_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/billing_db?sslmode=disable
+      STOCK_SERVICE_URL: http://stock-service:8081
+      GIN_MODE: release
+
+    ports:
+      - "8082:8082"
+
+    depends_on:
+      billing-migrate:
+        condition: service_completed_successfully
+      stock-service:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:8082/health > /dev/null 2>&1 || exit 1"
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+
 volumes:
   postgres_data:

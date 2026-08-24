@@ -108,3 +108,8 @@ func (s *InvoiceService) Issue(
 
 	return s.repository.Close(ctx, invoice.ID)
 }
+func (s *InvoiceService) List(
+	ctx context.Context,
+) ([]domain.InvoiceSummary, error) {
+	return s.repository.List(ctx)
+}

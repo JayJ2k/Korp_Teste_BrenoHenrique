@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/JayJ2k/Korp_Teste_BrenoHenrique/services/billing-service/internal/client"
@@ -67,6 +68,12 @@ func (h *InvoiceHandler) Create(c *gin.Context) {
 			})
 
 		default:
+			slog.Error(
+				"failed to create invoice",
+				"request_id", c.GetString("request_id"),
+				"error", err,
+			)
+
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"error": "failed to create invoice",
 			})
@@ -74,6 +81,13 @@ func (h *InvoiceHandler) Create(c *gin.Context) {
 
 		return
 	}
+
+	slog.Info(
+		"invoice created",
+		"request_id", c.GetString("request_id"),
+		"invoice_id", invoice.ID,
+		"invoice_number", invoice.Number,
+	)
 
 	c.JSON(http.StatusCreated, invoice)
 }
@@ -93,35 +107,76 @@ func (h *InvoiceHandler) GetByID(c *gin.Context) {
 
 	c.JSON(http.StatusOK, invoice)
 }
+
 func (h *InvoiceHandler) Issue(c *gin.Context) {
+	invoiceID := c.Param("id")
+	requestID := c.GetString("request_id")
+
+	slog.Info(
+		"issuing invoice",
+		"request_id", requestID,
+		"invoice_id", invoiceID,
+	)
+
 	invoice, err := h.service.Issue(
 		c.Request.Context(),
-		c.Param("id"),
+		invoiceID,
 	)
 
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrInvoiceAlreadyClosed):
+			slog.Warn(
+				"invoice already closed",
+				"request_id", requestID,
+				"invoice_id", invoiceID,
+			)
+
 			c.JSON(http.StatusConflict, gin.H{
 				"error": err.Error(),
 			})
 
 		case errors.Is(err, client.ErrInsufficientStock):
+			slog.Warn(
+				"insufficient stock to issue invoice",
+				"request_id", requestID,
+				"invoice_id", invoiceID,
+			)
+
 			c.JSON(http.StatusConflict, gin.H{
 				"error": "insufficient stock to issue invoice",
 			})
 
 		case errors.Is(err, client.ErrStockProductNotFound):
+			slog.Warn(
+				"product not found in stock service",
+				"request_id", requestID,
+				"invoice_id", invoiceID,
+			)
+
 			c.JSON(http.StatusNotFound, gin.H{
 				"error": "product not found in stock service",
 			})
 
 		case errors.Is(err, client.ErrStockUnavailable):
+			slog.Error(
+				"stock service unavailable while issuing invoice",
+				"request_id", requestID,
+				"invoice_id", invoiceID,
+			)
+
 			c.JSON(http.StatusServiceUnavailable, gin.H{
 				"error": "stock service is temporarily unavailable",
 			})
 
 		default:
+			slog.Error(
+				"failed to issue invoice",
+				"request_id", requestID,
+				"invoice_id", invoiceID,
+				"error", err,
+			)
+
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"error": "failed to issue invoice",
 			})
@@ -130,5 +185,30 @@ func (h *InvoiceHandler) Issue(c *gin.Context) {
 		return
 	}
 
+	slog.Info(
+		"invoice issued",
+		"request_id", requestID,
+		"invoice_id", invoice.ID,
+		"invoice_number", invoice.Number,
+		"status", invoice.Status,
+	)
+
 	c.JSON(http.StatusOK, invoice)
+}
+func (h *InvoiceHandler) List(c *gin.Context) {
+	invoices, err := h.service.List(c.Request.Context())
+	if err != nil {
+		slog.Error(
+			"failed to list invoices",
+			"request_id", c.GetString("request_id"),
+			"error", err,
+		)
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to list invoices",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, invoices)
 }

@@ -32,3 +32,11 @@ type CreateInvoiceItemInput struct {
 type CreateInvoiceInput struct {
 	Items []CreateInvoiceItemInput
 }
+type InvoiceSummary struct {
+	ID        string     `json:"id"`
+	Number    int64      `json:"number"`
+	Status    string     `json:"status"`
+	CreatedAt time.Time  `json:"createdAt"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+	ClosedAt  *time.Time `json:"closedAt,omitempty"`
+}
